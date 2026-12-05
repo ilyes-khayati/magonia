@@ -44,6 +44,7 @@ from engine.support import (
     judge_with,
     withdraw,
 )
+from engine.window import CONTEXT, tokens
 
 NAME = "Magon"  # the assistant; Magonia is the whole platform
 
@@ -278,6 +279,30 @@ possibility to test, not a fact. Say which paper rated near or partly supports i
 does and it is your own reasoning ("My own reading, which no paper found confirms, is that…").
 Never present your own reasoning as what research found.)"""
 
+# Passages are given only while they fit in the model's window, best first, with room left for
+# the answer (see engine.window)
+ANSWER_ROOM = 1500
+
+
+def fitting(chosen: list, room: int) -> list:
+    """The best passages, in order, that fit in room tokens."""
+    kept, used = [], 0
+    for found in chosen:
+        cost = tokens(found.text) + 20  # its number, page and spacing
+        if used + cost > room:
+            break
+        kept.append(found)
+        used += cost
+    return kept
+
+
+# said again after the papers, where a small model attends to it: said only before them, the
+# answer summarised the papers one by one and never reached the researcher's data (demo, 1 Dec)
+EXPLAIN_SHAPE = """Now answer the researcher's question in the three parts, with their headings. \
+**What your data show**: only the facts about the researcher's own workspace, given with the \
+question; nothing from the papers goes here. **What the papers found**: from the papers above, \
+each with its number and where it was found. **What it could mean here**: possibilities to test."""
+
 # said with the papers when none of them was made in a setting like the researcher's
 NO_FITTING = """None of these papers was made in a setting like the researcher's ({target}). \
 Say so first, in one sentence. Then do not explain the researcher's data from these papers: \
@@ -369,10 +394,15 @@ CLOSING = re.compile(
 )
 
 
+# "\( r = -0.42 \)": the model writes LaTeX, which the interface shows as it is (demo, 1 Dec)
+LATEX = re.compile(r"\\[(\[]\s*|\s*\\[)\]]")
+
+
 def tidy(text: str) -> str:
     """The answer without the machinery: code blocks and sentences that name a tool, and a
     closing offer of more help."""
     text = CODE.sub(lambda m: "" if TOOL_NAMED.search(m.group()) else m.group(), text)
+    text = LATEX.sub("", text)
     lines = []
     for line in text.split("\n"):
         if TOOL_NAMED.search(line):
@@ -500,7 +530,7 @@ class Ollama:
             # minutes, and the next question waits for it to load again (a "Hi" took 13 s)
             "keep_alive": KEEP_ALIVE,
             "options": {
-                "num_ctx": 8192,  # room for the abstracts of the papers found
+                "num_ctx": CONTEXT,  # room for the abstracts of the papers found
                 **({} if self.temperature is None else {"temperature": self.temperature}),
             },
         }
@@ -1063,7 +1093,9 @@ def answer(
                 since = time.monotonic()
                 status = library.add_all(found)
                 numbered = {first + i: p for i, p in enumerate(found)}
-                chosen = library.best(text, numbered)
+                in_window = sum(tokens(str(m.get("content") or "")) for m in messages)
+                room = CONTEXT - ANSWER_ROOM - in_window - tokens(given) - tokens(EXPLAIN_SHAPE)
+                chosen = fitting(library.best(text, numbered), room)
                 clock.add("reading", since)
                 for f in chosen:
                     pages.setdefault(f.n, set()).add(f.page)
@@ -1076,6 +1108,8 @@ def answer(
                 }
                 if chosen:
                     given += "\n\n" + passages_for_the_model(chosen)
+            if explaining and found:
+                given += "\n\n" + EXPLAIN_SHAPE
             messages.append({"role": "tool", "content": given})
 
     _, said_text = written_calls("".join(said))  # a call it can no longer make is not shown

@@ -64,11 +64,3 @@ def standing_instruction(message: str) -> str | None:
                 if len(rest.split()) >= 2 and len(rest) <= MAX_LENGTH:
                     return rest[0].upper() + rest[1:] + "."
     return None
-
-
-def merged(existing: str, instruction: str) -> str:
-    """The workspace's instructions with one more line, unless it is there already."""
-    lines = [line for line in existing.splitlines() if line.strip()]
-    if any(line.strip(" -").lower() == instruction.lower() for line in lines):
-        return existing
-    return "\n".join([*lines, f"- {instruction}"])

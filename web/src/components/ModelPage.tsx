@@ -4,7 +4,6 @@ import { downloadNotebook, type Area, type SeriesOptions, type Variable, type Va
 import {
   bodyOf,
   newExperiment,
-  RESEARCH,
   recipeDifferences,
   recipeLine,
   sameRecipe,
@@ -14,6 +13,7 @@ import {
 import type { Entry } from "./ChartCard";
 import { CloseIcon, PlusIcon } from "./Icons";
 import Recipe from "./Recipe";
+import { copyName } from "../names";
 import type { Source } from "../board";
 import { useRun } from "../useRun";
 import Results from "./Results";
@@ -98,14 +98,6 @@ export default function ModelPage(props: Props) {
                 show how much a score moves by chance.
               </span>
             </button>
-            <button className="tile" onClick={() => add({ ...structuredClone(RESEARCH), area: firstArea }, "Reproduction: notebook 04")}>
-              <strong>Reproduce the research</strong>
-              <span>The forecast of notebook 04: its predictors, its five models and their tuned settings.</span>
-              <span className="meta">
-                On the Data page choose the strict cloud filter, March 2000 to December 2024, monthly steps and SPEI at 6
-                months; the test scores then match the notebook&apos;s.
-              </span>
-            </button>
           </div>
         </section>
       </div>
@@ -118,9 +110,6 @@ export default function ModelPage(props: Props) {
       <div className="page-head">
         <h1>Model</h1>
         <div className="row">
-          <button className="button" onClick={() => add({ ...structuredClone(RESEARCH), area: firstArea }, "Reproduction: notebook 04")}>
-            Reproduce the research
-          </button>
           <button className="primary row" onClick={() => add()}>
             <PlusIcon size={14} />
             New experiment
@@ -182,7 +171,7 @@ export default function ModelPage(props: Props) {
               experiment={open}
               resolve={resolve}
               onChange={(change) => update(open.id, change)}
-              onDuplicate={() => add({ ...open.recipe }, `${open.name} (copy)`)}
+              onDuplicate={() => add({ ...open.recipe }, copyName(open.name, experiments.map((e) => e.name)))}
               onRemove={() => remove(open.id)}
               onPin={props.onPin}
               areas={areas}
@@ -306,7 +295,9 @@ function ExperimentView(props: ViewProps) {
             : changed && ran
               ? "The recipe has changed since the results below were made."
               : ran
-                ? "The results below are from this recipe."
+                ? ready
+                  ? "The results below are from this recipe."
+                  : "The results will appear once the data below has loaded."
                 : "Nothing has run yet."}
         </span>
       </div>

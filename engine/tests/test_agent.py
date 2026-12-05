@@ -456,6 +456,14 @@ def test_the_answer_is_shown_without_tool_names_code_or_a_closing_offer():
     assert tidy(kept) == kept  # code that is not the machinery stays
 
 
+def test_latex_delimiters_are_removed():
+    # the page showed "\\( r = -0.42 \\)" as written (demo, 1 Dec)
+    assert (
+        tidy(r"The link is \( r = -0.42 \), so NDVI falls.")
+        == "The link is r = -0.42, so NDVI falls."
+    )
+
+
 def test_detailed_answers_and_papers_per_search_follow_the_settings():
     systems = []
 
@@ -499,6 +507,34 @@ def test_a_why_question_on_the_data_searches_papers_first():
     assert len(searched) == 1 and "NDVI" in searched[0]["query"]
     assert any("What is open in Magonia" in str(m.get("content")) for m in model.seen)
     assert any("own reasoning" in str(m.get("content")) for m in model.seen)
+
+
+def test_passages_are_given_only_while_they_fit_in_the_window():
+    from types import SimpleNamespace
+
+    from engine.assistant import fitting
+    from engine.window import tokens
+
+    passages = [SimpleNamespace(text="word " * 300) for _ in range(12)]  # about 500 tokens each
+    kept = fitting(passages, 2000)
+    assert 0 < len(kept) < 12 and sum(tokens(p.text) + 20 for p in kept) <= 2000
+    assert kept == passages[: len(kept)]  # the best first
+    assert fitting(passages, 0) == []
+
+
+def test_the_shape_of_an_explanation_is_said_again_after_the_papers():
+    # said only before the papers, the answer listed the papers and never reached the data
+    model = Scripted("Fine.")
+    list(
+        answer(
+            model,
+            [{"role": "user", "content": "Why is NDVI lowest in summer in my orchard?"}],
+            view=orchard_view(),
+            search=lambda query: [paper("Crespo", 2025)],
+        )
+    )
+    tool = [m for m in model.seen if m.get("role") == "tool"][-1]["content"]
+    assert tool.index("Crespo") < tool.index("**What it could mean here**")
 
 
 def test_a_question_on_the_data_that_asks_no_why_is_not_searched():

@@ -27,6 +27,10 @@
   `engine/tests/data/recorded/`. After changing the extraction code, run the live
   version (`uv run pytest -m live tests/test_acceptance.py`), then re-record with
   `uv run python scripts/record_responses.py`.
+- `engine/scripts/reproduce_research.py` reproduces the forecast of the research notebooks
+  live from Earth Engine through a running API, and prints each test RMSE beside notebook
+  04's (`uv run python scripts/reproduce_research.py`, from `engine/`). It is a check for
+  developers, so it is not offered on the Model page.
 - `engine/tests/test_cache_guard.py` fails when the code behind cached results
   (extraction, preparation, forecasting) changes. Results are cached by request and
   `engine.__version__`, so if a change can alter a result, bump the version; then copy

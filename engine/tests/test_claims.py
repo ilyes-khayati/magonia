@@ -91,6 +91,10 @@ def test_the_claim_is_found_in_the_message():
     assert claims.asks_to_test("Does this claim hold for my orchard?")
     assert claims.asks_to_test("Test this finding on my data: drought lowers NDVI")
     assert not claims.asks_to_test("What does drought do to olive NDVI?")
+    # the plain request, with no word such as "claim" (1 Dec)
+    assert claims.asks_to_test("Test this on my data: NDVI falls when LST rises one month earlier.")
+    assert claims.asks_to_test("Can you check it against my series?")
+    assert not claims.asks_to_test("Which test should I use on my data?")
 
 
 def test_a_claim_that_holds_replicates(orchard):

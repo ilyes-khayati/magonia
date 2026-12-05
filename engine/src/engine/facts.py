@@ -293,7 +293,7 @@ def comparison_fact(a: Series, b: Series) -> Fact | None:
     unit = f" {a.units}" if a.units else ""
     return Fact(
         "Summary",
-        f"{a.title}: the two areas differ most in {MONTHS[widest]}, when {higher} is higher than "
+        f"{a.title}: {a.area} and {b.area} differ most in {MONTHS[widest]}, when {higher} is higher than "
         f"{lower} by {fmt(abs(gaps[widest]), a.key)}{unit}.",
         [round(abs(gaps[widest]), 4)],
     )

@@ -1,5 +1,6 @@
 from engine.assistant import Scripted, answer
-from engine.board import Pinned, block, check, given
+from engine.board import ROOM, Pinned, block, check, given
+from engine.window import tokens
 
 
 def test_failed_answers_are_never_given_and_items_are_numbered():
@@ -20,6 +21,17 @@ def test_a_large_board_gives_the_items_closest_to_the_question():
     board.append(Pinned("Lag", "olive NDVI follows SPEI with a two-month lag", "computed"))
     shown = given(board, "What lag between SPEI and olive NDVI?", limit=3)
     assert len(shown) == 3 and any(b.title == "Lag" for b in shown)
+
+
+def test_the_board_takes_only_its_share_of_the_model_window():
+    # eight long pinned answers took half the window, and the question with the workspace's
+    # facts was dropped (demo, 1 Dec)
+    long = "NDVI fell after the dry spring. " * 150  # about 1,600 tokens
+    board = [Pinned(f"Magon: answer {i}", long, "checked") for i in range(8)]
+    board.append(Pinned("Lag", "olive NDVI follows SPEI with a two-month lag", "computed"))
+    shown = given(board, "What lag between SPEI and olive NDVI?")
+    assert "Lag" in [b.title for b in shown] and len(shown) < 9
+    assert sum(tokens(f"{b.title} {b.text}") + 15 for b in shown) <= ROOM
 
 
 def test_citations_to_items_not_given_are_removed():

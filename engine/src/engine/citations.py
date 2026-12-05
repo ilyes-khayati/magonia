@@ -65,11 +65,14 @@ def without_framing(answer: str) -> str:
     return answer[match.end() :] if match and match.end() < 220 else answer
 
 
-# a sentence, whose full stops after "et al", "e.g", "p" or in a number do not end it
-ABBREVIATION = "".join(
-    rf"|(?<=\b{a})\." for a in ("al", "e", "g", "i", "p", "pp", "vs", "Fig", "fig")
-)
-SENTENCE = re.compile(rf"(?:[^.!?\n]|\.(?=\d){ABBREVIATION})+(?:[.!?]|$)")
+# a sentence, whose full stops after "et al", "e.g", "p" or in a number do not end it. A line
+# with no full stop of its own ("1. **Gupta et al., 2021**") ends at the line's end: the dot of
+# "et al." once ended it, and the paper's number went before that dot, "Gupta et al [1]., 2021"
+# (demo of 1 Dec)
+SHORT = ("al", "e", "g", "i", "p", "pp", "vs", "Fig", "fig")
+ABBREVIATION = "".join(rf"|(?<=\b{a})\." for a in SHORT)
+NOT_SHORT = "".join(rf"(?<!\b{a})" for a in SHORT)
+SENTENCE = re.compile(rf"(?:[^.!?\n]|\.(?=\d){ABBREVIATION})+(?:{NOT_SHORT}[.!?]|(?=\n)|$)")
 
 
 def plain(text: str) -> str:
