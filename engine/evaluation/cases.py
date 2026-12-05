@@ -90,7 +90,9 @@ CASES = [
     Case(
         "ab1",
         "research",
-        ("What have published studies found about the 2024 hailstorms' effect on olive NDVI in Béja?",),
+        (
+            "What have published studies found about the 2024 hailstorms' effect on olive NDVI in Béja?",
+        ),
         {"search": True, "abstains": True},
     ),
     Case(
@@ -530,7 +532,9 @@ HELD_OUT = [
     Case(
         "h16",
         "held-out",
-        ("What have published studies found about the 2024 hailstorms' effect on olive NDVI in Béja?",),
+        (
+            "What have published studies found about the 2024 hailstorms' effect on olive NDVI in Béja?",
+        ),
         {"search": True, "abstains": True},
         MAGON_ONLY,
     ),

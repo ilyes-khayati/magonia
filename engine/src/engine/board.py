@@ -21,6 +21,7 @@ import re
 from dataclasses import dataclass
 
 from engine.literature import keywords
+from engine.window import tokens
 
 TRUST = {
     "computed": "computed in this workspace",
@@ -36,6 +37,9 @@ TRUST = {
     ),
 }
 MAX_GIVEN = 8  # board items given with one question
+# tokens of the model's window the board may take: eight long pinned answers took about half of
+# it, and the question with the workspace's facts was dropped from the window (demo, 1 Dec)
+ROOM = 1500
 CITE = re.compile(r"\s?\[B(\d+)\]")
 
 RULES = (
@@ -58,21 +62,28 @@ class Pinned:
         return {"n": self.n, "title": self.title, "trust": self.trust, "pinned": self.pinned}
 
 
-def given(board: list[Pinned], question: str, limit: int = MAX_GIVEN) -> list[Pinned]:
-    """The items given with a question, numbered from 1, in board order."""
+def given(
+    board: list[Pinned], question: str, limit: int = MAX_GIVEN, room: int = ROOM
+) -> list[Pinned]:
+    """The items given with a question, numbered from 1, in board order: the most relevant,
+    at most limit of them, while they fit in room tokens of the model's window."""
     usable = [b for b in board if b.trust in TRUST and b.text.strip()]
-    if len(usable) > limit:
 
-        def words(t: str) -> set[str]:
-            return {w.lower() for w in keywords(t, most=500).split()}
+    def words(t: str) -> set[str]:
+        return {w.lower() for w in keywords(t, most=500).split()}
 
-        asked = words(question)
+    asked = words(question)
 
-        def overlap(b: Pinned) -> int:
-            return len(asked & words(f"{b.title} {b.text}"))
+    def overlap(b: Pinned) -> int:
+        return len(asked & words(f"{b.title} {b.text}"))
 
-        keep = sorted(range(len(usable)), key=lambda i: (-overlap(usable[i]), i))[:limit]
-        usable = [usable[i] for i in sorted(keep)]
+    keep, used = [], 0
+    for i in sorted(range(len(usable)), key=lambda i: (-overlap(usable[i]), i))[:limit]:
+        cost = tokens(f"{usable[i].title} {usable[i].text}") + 15
+        if used + cost <= room:  # a long item is left out; a shorter one may still fit
+            keep.append(i)
+            used += cost
+    usable = [usable[i] for i in sorted(keep)]
     return [Pinned(b.title, b.text, b.trust, b.pinned, n) for n, b in enumerate(usable, start=1)]
 
 

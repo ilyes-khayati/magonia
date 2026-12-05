@@ -160,7 +160,10 @@ TREND = re.compile(
 ASKS = re.compile(
     r"\b(test|check|verify|try)\b[^.?!]{0,40}\b(claim|finding|statement|hypothesis|result)\b"
     r"|\b(does|do|would|could) (this|that|it|the (claim|finding|result))\b[^?]{0,60}"
-    r"\b(hold|replicate|apply|be true|work)\b",
+    r"\b(hold|replicate|apply|be true|work)\b"
+    # "test this on my data: NDVI falls when LST rises a month earlier" (demo of 1 Dec)
+    r"|\b(test|check|verify|try) (this|it|that|these|them)\b[^.?!:]{0,20}\b(on|against|with|in) "
+    r"(my|our) (data|series|orchard|area|field|site)\b",
     re.IGNORECASE,
 )
 QUOTED = re.compile(r"[\"“«]([^\"”»]{12,400})[\"”»]")

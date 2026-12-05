@@ -49,7 +49,7 @@ describe("duplicating an analysis", () => {
     expect(copied[1]).toMatchObject({ id: 3, name: "Long-term trend (copy)", variable: "ndvi" });
     // the copy is its own: changing it leaves the original
     expect(copied[1]).not.toBe(list[0]);
-    expect(duplicateAnalysis(copied, 3)[2].name).toBe("Long-term trend (copy) (copy)");
+    expect(duplicateAnalysis(copied, 3)[2].name).toBe("Long-term trend (copy 2)");
   });
 
   it("ignores an id that is not there", () => {

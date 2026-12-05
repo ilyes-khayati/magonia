@@ -84,6 +84,18 @@ def test_a_sentence_naming_a_paper_found_is_cited_by_its_number():
     assert result.cited == [1, 2]
 
 
+def test_a_name_on_a_line_of_its_own_gets_its_number_at_the_end_of_the_line():
+    # "Gupta et al [1]., 2021" and "[1, p [1]. 17]": the dot of "et al." or "p." was taken for
+    # the end of a line that had none (demo of 1 Dec)
+    one = [paper("Crespo", 2025)]
+    assert check("1. **Crespo et al., 2025**\n- NDVI fell [1].", one).text == (
+        "1. **Crespo et al., 2025** [1]\n- NDVI fell [1]."
+    )
+    assert check("1. **Crespo et al., 2025** [1]:\n- NDVI fell [1].", one).text == (
+        "1. **Crespo et al., 2025** [1]:\n- NDVI fell [1]."
+    )
+
+
 def test_a_surname_shared_by_two_papers_needs_its_year():
     two = [paper("Sghaier", 2022), paper("Sghaier", 2024)]
     assert check("Sghaier et al. found a fall.", two).text == "Sghaier et al. found a fall."

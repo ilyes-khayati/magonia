@@ -41,6 +41,9 @@ KEY_BEFORE = re.compile(
     r"(?:\b(?P<month>" + "|".join(MONTHS) + r")[a-z]*|\b(?P<year>19[5-9]\d|20\d\d))[ :(]*$",
     re.IGNORECASE,
 )
+# a note code writes under the answer ("*2 statements were withdrawn: …*"): its count is not a
+# measurement, and marking it broke the note's italics on the page (demo, 1 Dec)
+CODE_NOTE = re.compile(r"^\*\d+ statements? (?:was|were) withdrawn[^\n]*\*$", re.MULTILINE)
 LIST_MARKER = re.compile(r"^[ \t#>*-]*\d+[.)][ \t]", re.MULTILINE)  # "1. " at a line start
 
 
@@ -110,6 +113,7 @@ def skipped(text: str) -> list[tuple[int, int]]:
     spans += [m.span() for m in YEAR.finditer(text)]
     spans += [m.span() for m in GROUP.finditer(text)]
     spans += [m.span() for m in LIST_MARKER.finditer(text)]
+    spans += [m.span() for m in CODE_NOTE.finditer(text)]
     return spans
 
 

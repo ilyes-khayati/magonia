@@ -133,3 +133,9 @@ def test_a_number_from_the_settings_or_the_question_does_not_verify_a_claim_abou
     assert [n.status for n in found] != ["verified"]
     said = check_numbers("By default, Magon reads 10 papers per search.", sources)
     assert [n.status for n in said] == ["verified"]
+
+
+def test_the_count_in_a_note_code_writes_is_not_checked():
+    # its "2" was marked as a number, and the note lost its italics on the page (demo, 1 Dec)
+    note = "NDVI fell.\n\n*2 statements were withdrawn: the papers cited did not support them.*"
+    assert check_numbers(note, []) == []

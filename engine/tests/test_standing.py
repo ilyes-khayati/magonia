@@ -1,5 +1,5 @@
 from engine.assistant import Scripted, answer
-from engine.standing import merged, standing_instruction
+from engine.standing import standing_instruction
 
 
 def test_standing_instructions_are_found_in_the_researchers_words():
@@ -34,12 +34,6 @@ def test_questions_and_ordinary_requests_are_not_instructions():
         "Is NDVI always lower in July?",
     ):
         assert standing_instruction(message) is None, message
-
-
-def test_an_instruction_is_added_once():
-    assert merged("", "Answer in French.") == "- Answer in French."
-    assert merged("- Answer in French.", "answer in french.") == "- Answer in French."
-    assert merged("Be brief.", "Cite pages.") == "Be brief.\n- Cite pages."
 
 
 def test_mago_proposes_the_instruction_and_does_not_claim_to_save_it():

@@ -113,7 +113,10 @@ def main() -> None:
     useful = [i["useful"] for i in items]
     results = {"n": len(items), "useless": useful.count(0), "rankers": {}}
     scored = {"useful": useful, "embedding": [i["embedding"] for i in items]}
-    results["rankers"]["embedding"] = {**measure(useful, scored["embedding"]), "seconds_per_pair": 0}
+    results["rankers"]["embedding"] = {
+        **measure(useful, scored["embedding"]),
+        "seconds_per_pair": 0,
+    }
     for name in args.models.split(","):
         started = time.time()
         scores = cross_encoder(CROSS_ENCODERS[name])([(i["question"], i["text"]) for i in items])

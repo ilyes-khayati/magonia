@@ -98,7 +98,7 @@ export function summarise(variable: string, series: Named[]): string[] {
       const widest = gaps.reduce((x, y) => (Math.abs(y.diff) > Math.abs(x.diff) ? y : x));
       const [higher, lower] = widest.diff > 0 ? [a.s.name, b.s.name] : [b.s.name, a.s.name];
       lines.push(
-        `The two areas differ most in ${MONTHS[widest.month]}, when ${higher} is higher than ${lower} by ${fmt(Math.abs(widest.diff), series[0].key)}${unit(a.s)}.`,
+        `${a.s.name} and ${b.s.name} differ most in ${MONTHS[widest.month]}, when ${higher} is higher than ${lower} by ${fmt(Math.abs(widest.diff), series[0].key)}${unit(a.s)}.`,
       );
     }
   }

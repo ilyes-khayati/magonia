@@ -47,7 +47,7 @@ def test_the_scorer_names_who_judged_support_and_falls_back_to_the_chat_model(mo
     monkeypatch.setattr(score, "judge_for", lambda name: None)
     _, who = chosen_judge("minicheck-roberta", lean)
     assert who == "model"
-    monkeypatch.setattr(score, "judge_for", lambda name: (lambda claim, passage: "no"))
+    monkeypatch.setattr(score, "judge_for", lambda name: lambda claim, passage: "no")
     judge, who = chosen_judge("minicheck-roberta", lean)
     assert who == "minicheck-roberta" and judge("a", "b") == "no"
 

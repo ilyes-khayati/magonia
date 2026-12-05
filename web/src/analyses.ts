@@ -1,3 +1,4 @@
+import { copyName } from "./names";
 import type { VariableKey } from "./api";
 
 // The analyses a researcher adds to a workspace. Each kind has its own options; a new kind
@@ -214,7 +215,8 @@ export function duplicateAnalysis(analyses: Analysis[], id: number): Analysis[] 
   const index = analyses.findIndex((a) => a.id === id);
   if (index < 0) return analyses;
   const original = analyses[index];
-  const name = `${original.name ?? KINDS.find((k) => k.kind === original.kind)!.label} (copy)`;
+  const nameOf = (a: Analysis) => a.name ?? KINDS.find((k) => k.kind === a.kind)!.label;
+  const name = copyName(nameOf(original), analyses.map(nameOf));
   const copy: Analysis = { ...structuredClone(original), id: Math.max(0, ...analyses.map((a) => a.id)) + 1, name };
   return [...analyses.slice(0, index + 1), copy, ...analyses.slice(index + 1)];
 }
