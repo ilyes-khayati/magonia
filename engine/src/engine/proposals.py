@@ -18,6 +18,7 @@ KINDS = {
     "phenology": "Season dates",
     "lags": "Memory and lags",
     "experiment": "Forecast experiment",
+    "purity": "Pixel purity",
 }
 # The words a model reaches for, mapped to the kinds above
 ALIASES = {
@@ -35,6 +36,9 @@ ALIASES = {
     "memory": "lags",
     "trends": "trend",
     "mann-kendall": "trend",
+    "pixel purity": "purity",
+    "pure pixels": "purity",
+    "mixed pixels": "purity",
 }
 VARIABLES = set(CATALOGUE)
 SHORT = {"lst": "LST", "lai": "LAI", "gpp": "GPP", "et": "ET"}
@@ -71,7 +75,11 @@ PROPOSE_TOOL = {
             "they confirm. Kinds: trend (is it rising or falling over the years), phenology (when "
             "the growing season starts, peaks and ends), decomposition (trend and seasonal part), "
             "correlation (does one variable follow another), lags (which past months matter), "
-            "experiment (forecast models, which models and how many years held out for testing)."
+            "experiment (forecast models, which models and how many years held out for testing), "
+            "purity (splits each pixel around the area into evergreen cover, such as olive "
+            "trees, which stays green all year, and cover that greens up and dries out within "
+            "the year, such as annual crops or grass: it tells an orchard's trees from what "
+            "grows between or under them)."
         ),
         "parameters": {
             "type": "object",

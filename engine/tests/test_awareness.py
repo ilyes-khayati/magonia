@@ -2,6 +2,7 @@ from pdf import make_pdf
 
 from engine.assistant import Scripted, answer
 from engine.awareness import (
+    about_earlier,
     asks_about_own_files,
     earlier_papers,
     files_asked_about,
@@ -236,3 +237,55 @@ def test_a_question_in_french_is_answered_in_french():
     model = Scripted("Bonjour.")
     list(answer(model, [{"role": "user", "content": "Bonjour, qu'est-ce que tu peux faire ?"}]))
     assert model.seen[-1]["content"].endswith("(Réponds en français.)")
+
+
+def test_a_new_literature_question_after_cited_papers_is_searched():
+    # late in a conversation, a new question was answered without a search because papers
+    # had been cited before, and Magon said it had searched (demo, 5 Dec)
+    asked = []
+    list(
+        answer(
+            Scripted("No study covers hail there."),
+            [
+                {"role": "user", "content": "What does drought do?"},
+                ANSWER,
+                {
+                    "role": "user",
+                    "content": "What did studies find about the 2024 hailstorms' effect on "
+                    "olive NDVI in Jendouba?",
+                },
+            ],
+            search=lambda q: asked.append(q) or [],
+        )
+    )
+    assert asked
+
+
+def test_a_question_about_the_papers_cited_earlier_is_told_apart():
+    cited = earlier_papers([ANSWER])
+    assert about_earlier("Tell me more about the first study you cited", cited)
+    assert about_earlier("What does [2] say about yields?", cited)
+    assert about_earlier("Did Sghaier measure rainfall?", cited)
+    assert not about_earlier("What did studies find about hail in Jendouba?", cited)
+
+
+def test_a_file_is_named_by_the_author_it_is_called_after():
+    # "mon article de Rezgui" was searched for instead of read (demo, 5 Dec)
+    rezgui = {
+        "id": "U8",
+        "title": "Quelle agroforesterie dans les oliveraies de Tunisie ?",
+        "filename": "Rezgui2023_agroforesterie-oliveraies-tunisie.pdf",
+        "pages": 10,
+    }
+    report = {
+        "id": "U5",
+        "title": "Fusion évidentielle",
+        "filename": "Rapport Bounouh.pdf",
+        "pages": 9,
+    }
+    question = (
+        "Quelles cultures les agriculteurs associent-ils aux oliviers selon mon article de Rezgui ?"
+    )
+    assert files_asked_about(question, [rezgui, report]) == [rezgui]
+    assert files_asked_about("How does NDVI compare par rapport à LST?", [rezgui, report]) == []
+    assert asks_about_own_files("Que dit mon fichier sur la sécheresse ?")

@@ -14,9 +14,16 @@ from urllib.request import Request, urlopen
 from dotenv import load_dotenv
 
 from engine import claims, fit, honesty, interface, setting
-from engine.awareness import earlier_papers, files_asked_about, restated, wants_literature
+from engine.awareness import (
+    about_earlier,
+    earlier_papers,
+    files_asked_about,
+    restated,
+    wants_literature,
+)
 from engine.awareness import listing as library_listing
-from engine.board import Pinned
+from engine.board import NOTE_RULE, Pinned
+from engine.board import RULES as BOARD_RULES
 from engine.board import block as board_block
 from engine.board import check as board_check
 from engine.board import given as board_items
@@ -34,7 +41,7 @@ from engine.proposals import describe as describe_proposal
 from engine.proposals import named as named_variables
 from engine.rank import ollama_embedder
 from engine.route import GREETING, SOURCES, follows, glossary, in_french, route, together
-from engine.standing import standing_instruction
+from engine.standing import only_instruction, standing_instruction
 from engine.support import (
     CANDIDATES,
     Judge,
@@ -199,6 +206,15 @@ def english_keywords(provider: "Provider", question: str, query: str) -> str:
 
 # An analysis named in a request, in the words a question or a model uses, most specific first
 ANALYSIS_WORDS = [
+    # trees told from what grows between or under them: an orchard's understory (demo, 5 Dec)
+    (
+        re.compile(
+            r"purity|pure pixels?|mixed pixels?|annual crops?|understor|intercrop"
+            r"|\b(grows?|grown|growing) (under|between|beneath)\b",
+            re.IGNORECASE,
+        ),
+        "purity",
+    ),
     (
         re.compile(
             r"decompos|trend and season|seasonal part|break (it |them )?down", re.IGNORECASE
@@ -213,7 +229,12 @@ ANALYSIS_WORDS = [
 ]
 # The words a model writes when it describes a proposal instead of making it
 PROSE_PROPOSAL = re.compile(
-    r"^[ \t]*[*_]*(proposed action|proposal|suggested action)[*_]*\s*:.*(\n|$)",
+    # "**Propose an analysis:**", "**Proposed Analysis:**" with its "- **Kind**: purity" lines,
+    # "**Action:** Run the following analysis", "Propose-analysis: Purity" (demo, 5 Dec)
+    r"^[ \t]*[*_#]*\s*(proposal|action|(propos|suggest|recommend)\w*[- ]+(the following |an? )?"
+    r"(action|analysis))[*_]*\s*:.*(\n|$)"
+    r"([ \t]*[-*][ \t]*[*_]*(kind|why|variable|drivers?|area|models?|test.years|start|end)"
+    r"[*_]*\s*:.*(\n|$))*",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -385,7 +406,8 @@ TOOLS = {"search_papers", "read_series", "propose_analysis"}
 
 # What a small model adds that the researcher should never read: its tools named in a sentence
 # or a code block, and a closing offer of more help
-TOOL_NAMED = re.compile(r"`?\b(read_series|search_papers)\b`?")
+# also "Propose_analysis: Purity" and 'Search_papers {"query": …}' (demo, 5 Dec)
+TOOL_NAMED = re.compile(r"`?\b(read_series|search_papers|propose_analysis)\b`?", re.IGNORECASE)
 CODE = re.compile(r"```[a-z]*\n.*?```", re.DOTALL)
 CLOSING = re.compile(
     r"\n+\s*(if you have any|feel free to|let me know if|i hope this helps|do you want me to|"
@@ -398,19 +420,72 @@ CLOSING = re.compile(
 LATEX = re.compile(r"\\[(\[]\s*|\s*\\[)\]]")
 
 
+# Magonia's own words to the model, which a small model sometimes copies into its answer as if
+# the researcher had written them: "Your note says: The board items above are what the
+# researcher pinned…" (demo, 5 Dec). A sentence that repeats ECHO of their words in a row goes.
+# Not the rules that hold phrases an answer is meant to use ("My own reading, which no paper
+# found confirms, is that…"), nor those it may rightly restate ("a trend that is not
+# statistically significant is not evidence of a trend")
+ECHO = 8
+SAID_TO_THE_MODEL = (BOARD_RULES, NOTE_RULE)
+
+
+def _runs(text: str) -> set[tuple[str, ...]]:
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return {tuple(words[i : i + ECHO]) for i in range(len(words) - ECHO + 1)}
+
+
+ECHOED = set().union(*(_runs(t) for t in SAID_TO_THE_MODEL))
+
+
+def echoes(sentence: str) -> bool:
+    """Whether a sentence repeats what Magonia told the model, rather than answering."""
+    return not _runs(sentence).isdisjoint(ECHOED)
+
+
+def machinery(sentence: str) -> bool:
+    return bool(TOOL_NAMED.search(sentence)) or echoes(sentence)
+
+
+# what is left of a call written out as code once the call is taken from it: the line that
+# introduces it and a code block that is never closed (demo, 5 Dec)
+INTRODUCES_CALL = re.compile(
+    r"^[^\n]*\b(with|using|by) the following (command|call|code|function|tool|json)\s*:[ \t]*$\n?",
+    re.IGNORECASE | re.MULTILINE,
+)
+FENCE = re.compile(r"^[ \t]*```[a-z]*[ \t]*$\n?", re.MULTILINE)
+
+
+def unrepeated(text: str) -> str:
+    """The answer without a paragraph that opens as an earlier one did: after proposing an
+    analysis, the model wrote its opening paragraph again (demo, 5 Dec)."""
+    kept, openings = [], set()
+    for paragraph in text.split("\n\n"):
+        first = re.split(r"(?<=[.!?])\s", paragraph.strip(), maxsplit=1)[0]
+        runs = _runs(first)
+        if runs and not runs.isdisjoint(openings):
+            continue
+        openings |= runs
+        kept.append(paragraph)
+    return "\n\n".join(kept)
+
+
 def tidy(text: str) -> str:
-    """The answer without the machinery: code blocks and sentences that name a tool, and a
-    closing offer of more help."""
+    """The answer without the machinery: code blocks and sentences that name a tool or repeat
+    Magonia's instructions, what is left of a call written as code, a paragraph said twice,
+    and a closing offer of more help."""
     text = CODE.sub(lambda m: "" if TOOL_NAMED.search(m.group()) else m.group(), text)
+    text = INTRODUCES_CALL.sub("", text)
+    if len(FENCE.findall(text)) == 1:  # a code block opened and never closed
+        text = FENCE.sub("", text)
+    text = unrepeated(text)
     text = LATEX.sub("", text)
     lines = []
     for line in text.split("\n"):
-        if TOOL_NAMED.search(line):
-            # keep the line's bullet and label, and those of its sentences that name no tool
+        if machinery(line):
+            # keep the line's bullet and label, and those of its sentences that are answers
             head = re.match(r"\s*(?:[-*•]|\d+\.)?\s*(?:\*\*[^*]+\*\*\s*)?", line).group()
-            kept = [
-                s for s in re.split(r"(?<=[.!?])\s+", line[len(head) :]) if not TOOL_NAMED.search(s)
-            ]
+            kept = [s for s in re.split(r"(?<=[.!?])\s+", line[len(head) :]) if not machinery(s)]
             if not kept:
                 continue
             line = head + " ".join(kept)
@@ -924,6 +999,21 @@ def answer(
                 "text": wanted,
             },
         }
+        if only_instruction(text):
+            # nothing else is asked: code says what happens. Given it, the model answered the
+            # previous question again, with the board's rules as "your note" (demo, 5 Dec)
+            reply = (
+                f"Noted: {wanted[0].lower()}{wanted[1:]} Save it below to keep it for every "
+                "question in this workspace; you can change it on the Library page."
+            )
+            yield {"type": "text", "text": reply}
+            yield {
+                "type": "check",
+                **check(reply, [], {}).to_dict(),
+                "text": reply,
+                "timings": clock.report(),
+            }
+            return
         messages[-1] = {
             **messages[-1],
             "content": f"{messages[-1]['content']}\n\n(Note from Magonia: the researcher wants "
@@ -973,14 +1063,15 @@ def answer(
             and kind == "research"
             and searches == 0
             and not own
-            and not earlier
+            and not (earlier and about_earlier(text, earlier))
             and SEARCH_TOOL in tools
         ):
             # it answered a question about research without searching, from memory: that is
             # how a paper that does not exist got a summary (14 Nov). Code searches instead,
             # and the model answers again from what is found. Not when the question is about
             # the researcher's own files or the papers an earlier answer cited: those are
-            # given. A library file that merely speaks to the question is no reason to skip
+            # given. A new question late in a conversation is searched, though papers were
+            # cited before it (demo, 5 Dec). A library file that merely speaks to the question is no reason to skip
             # the search: with one given, the model attributed invented findings to it
             calls = [ToolCall("search_papers", {"query": keywords(topic)})]
             del said[begun:]
@@ -1113,12 +1204,14 @@ def answer(
             messages.append({"role": "tool", "content": given})
 
     _, said_text = written_calls("".join(said))  # a call it can no longer make is not shown
-    wrote_one = PROSE_PROPOSAL.search(said_text)
-    if facts and asks_to_run(text) and cards_proposed == 0 and refused == 0 and wrote_one:
+    if facts and asks_to_run(text) and cards_proposed == 0 and refused == 0:
         # it described the analysis in words ("Proposed action: Add analysis, Decomposition")
         # instead of proposing it, and the researcher got no button (14 Nov): code proposes
-        # the one the question asks for, and the words go. Not when it tried the tool and was
-        # refused: then the request did not fit the workspace (an area that is not open)
+        # the one the question asks for, and the words go. Its headings vary ("Propose the
+        # following analysis:", "Propose-analysis: Purity"; demo, 5 Dec), so a request that
+        # names an analysis is enough, and its description is read only where it is marked.
+        # Not when it tried the tool and was refused: then the request did not fit the
+        # workspace (an area that is not open)
         found = proposal_in_words(text, said_text, list(dict.fromkeys(s.area for s in view.series)))
         if found is not None:
             yield {"type": "proposal", "proposal": {**found, "title": describe_proposal(found)}}

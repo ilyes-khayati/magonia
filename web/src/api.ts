@@ -636,6 +636,7 @@ export type Proposal = {
     | "phenology"
     | "lags"
     | "experiment"
+    | "purity"
     | "instruction";
   label: string;
   title: string;

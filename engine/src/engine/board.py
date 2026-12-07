@@ -44,9 +44,14 @@ CITE = re.compile(r"\s?\[B(\d+)\]")
 
 RULES = (
     "The board items above are what the researcher pinned. Where one answers the question, "
-    "use it and cite it as [B1], [B2]…, as you cite papers. A note is the researcher's own "
-    "words: say so (for example 'your note says…') and do not present it as a finding. Do "
-    "not cite a board item for something it does not say."
+    "use it and cite it as [B1], [B2]…, as you cite papers. Do not cite a board item for "
+    "something it does not say."
+)
+# said only when a note is given: said always, the model called its own sentences "your note"
+# (demo, 5 Dec)
+NOTE_RULE = (
+    "A note is the researcher's own words: say so (for example 'your note says…') and do not "
+    "present it as a finding."
 )
 
 
@@ -93,7 +98,8 @@ def block(items: list[Pinned]) -> str:
     for b in items:
         date = f", pinned {b.pinned[:10]}" if b.pinned else ""
         lines.append(f"[B{b.n}] {b.title} ({TRUST[b.trust]}{date}): {b.text[:1500]}")
-    return "\n".join(lines) + "\n\n" + RULES
+    notes = any(b.trust == "note" for b in items)
+    return "\n".join(lines) + "\n\n" + RULES + (f" {NOTE_RULE}" if notes else "")
 
 
 def check(answer: str, items: list[Pinned]) -> tuple[str, list[int], list[int]]:

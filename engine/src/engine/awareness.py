@@ -23,7 +23,9 @@ OWN = re.compile(
     r"|\b(my|our) (own )?(papers?|files?|pdfs?|notes|documents?|uploads?|library|reports?)\b"
     r"|\b(the|this|that) (pdf|file|document|upload|report)s?\b"
     r"|\b(uploaded|attached) (papers?|files?|pdfs?|documents?|notes)\b"
-    r"|\bin (my|the) library\b",
+    r"|\bin (my|the) library\b"
+    # "mon article de Rezgui", "mes fichiers" (demo, 5 Dec)
+    r"|\b(mon|ma|mes|notre|nos) (propres? )?(articles?|fichiers?|pdfs?|documents?|notes|rapports?)\b",
     re.IGNORECASE,
 )
 # ... and also what research has found, which still needs a search
@@ -59,10 +61,25 @@ def _names(file: dict) -> list[str]:
     return [n.lower() for n in found if len(n) >= 6 or len(n.split()) >= 2]
 
 
+# a file named after its author and year, "Rezgui2023_agroforesterie.pdf", is named by the
+# author: "mon article de Rezgui" was searched for instead of read (demo, 5 Dec)
+AUTHOR = re.compile(r"^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]{3,})[ _-]?(?:et[ _-]?al[ _-]?)?(?:19|20)\d\d")
+
+
+def _author(file: dict) -> str | None:
+    found = AUTHOR.match(re.sub(r"\.pdf$", "", file["filename"], flags=re.IGNORECASE))
+    return found.group(1).lower() if found else None
+
+
 def named_files(text: str, files: list[dict]) -> list[dict]:
-    """The files the question names, by title or file name."""
+    """The files the question names, by title, file name or the author it is named after."""
     asked = text.lower()
-    return [f for f in files if any(name in asked for name in _names(f))]
+    return [
+        f
+        for f in files
+        if any(name in asked for name in _names(f))
+        or ((author := _author(f)) and re.search(rf"\b{re.escape(author)}\b", asked))
+    ]
 
 
 def files_by_place(text: str, files: list[dict]) -> list[dict]:
@@ -161,3 +178,25 @@ def restated(conversation: list[dict]) -> list[dict]:
             content = named_citations(content, names)
         out.append({"role": message["role"], "content": content})
     return out
+
+
+# what points back to the papers earlier answers cited: "the first study you cited", "that
+# paper", "[2]", or an author's name
+POINTS_BACK = re.compile(
+    r"\[\d+\]|\byou (cited|mentioned|quoted|found|gave)\b"
+    r"|\b(this|that|these|those|the)\s+(\w+\s+)?(papers?|stud(y|ies)|articles?|sources?|"
+    r"authors?|references?)\b",
+    re.IGNORECASE,
+)
+
+
+def about_earlier(text: str, papers: list[Paper]) -> bool:
+    """Whether a question is about the papers earlier answers cited, rather than a new one:
+    "What did studies find about the 2024 hailstorms?" late in a conversation is new, and
+    was answered without a search because papers had been cited before (demo, 5 Dec)."""
+    if POINTS_BACK.search(text):
+        return True
+    surnames = {a.split()[-1] for p in papers for a in p.authors[:1] if a.split()}
+    return any(
+        re.search(rf"\b{re.escape(s)}\b", text, re.IGNORECASE) for s in surnames if len(s) > 2
+    )
