@@ -107,3 +107,10 @@ def test_the_variables_a_message_names():
     ]
     assert sorted(named("drought and greenness")) == ["ndvi", "spei"]
     assert named("hello") == []
+
+
+def test_pixel_purity_can_be_proposed():
+    # what tells an orchard's trees from what grows under them (demo, 5 Dec)
+    p = proposal({"kind": "pixel purity", "why": "Trees against understory."}, ["Orchard"])
+    assert p == {"kind": "purity", "label": "Pixel purity", "why": "Trees against understory."}
+    assert describe(p) == "Pixel purity"

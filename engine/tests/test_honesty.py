@@ -11,6 +11,7 @@ from test_uploads import FIELD
 
 from engine import honesty
 from engine.assistant import (
+    PROSE_PROPOSAL,
     Scripted,
     ToolCall,
     answer,
@@ -365,3 +366,19 @@ def test_places_and_relief_are_not_mistaken_review_of_18_nov():
     assert honesty.mentions("Hail in Jendouba (2019) lowered NDVI.") == []
     assert honesty.upside_down("Higher SPEI values reduce drought stress on the trees.") == ""
     assert honesty.upside_down("Higher SPEI values mean drier conditions.") != ""
+
+
+def test_a_proposal_described_under_another_heading_is_still_made():
+    # "**Propose an analysis:** …" got no button (demo, 5 Dec); the question asks what tells
+    # the trees from the understory, which pixel purity does
+    question = (
+        "What analysis should I run next to separate the olive trees from what grows under them?"
+    )
+    written = "**Propose an analysis:** a decomposition of NDVI.\n**Action:** Run it."
+    assert len(PROSE_PROPOSAL.findall(written)) == 2
+    listed = "**Proposed Analysis:**\n- **Kind**: purity\n- **Why**: trees from understory.\nThen add it."
+    assert PROSE_PROPOSAL.sub("", listed) == "Then add it."
+    named = "**Propose the following analysis:**\n\nPropose-analysis: Purity, for the trees.\nDone."
+    assert PROSE_PROPOSAL.sub("", named) == "Done."
+    found = proposal_in_words(question, written, ["Jendouba orchard"])
+    assert found["kind"] == "purity"

@@ -64,3 +64,21 @@ def standing_instruction(message: str) -> str | None:
                 if len(rest.split()) >= 2 and len(rest) <= MAX_LENGTH:
                     return rest[0].upper() + rest[1:] + "."
     return None
+
+
+# what opens a message that is nothing but a standing instruction; "I'd like you to correlate
+# NDVI with SPEI" is a request to answer now
+ONLY = re.compile(
+    r"^(?:please\s+)?(?:from now on|going forward|in future|in the future|henceforth|always|"
+    r"never)\b",
+    re.IGNORECASE,
+)
+
+
+def only_instruction(message: str) -> bool:
+    """A message that gives a standing instruction and asks nothing else: "From now on, cite
+    the page of every passage." One sentence, which the instruction opens."""
+    text = " ".join(message.split()).rstrip(" .!")
+    if not text or "?" in text or re.search(r"[.!;]\s+\S", text) or not ONLY.match(text):
+        return False
+    return standing_instruction(message) is not None

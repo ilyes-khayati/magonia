@@ -653,3 +653,58 @@ def test_a_paper_from_a_setting_like_the_researchers_is_offered_as_near():
     assert not any(e["type"] == "no_fitting_evidence" for e in events)
     assert events[-1]["fit"]["1"]["level"] == "near"
     assert "none of them explains" not in events[-1]["text"]
+
+
+def test_an_answer_that_repeats_the_boards_rules_loses_them():
+    # "Your note says: The board items above are what the researcher pinned…" (demo, 5 Dec)
+    text = (
+        "No studies were found on hailstorms in Jendouba.\n\n"
+        "Your note says: The board items above are what the researcher pinned. Where one "
+        "answers the question, use it and cite it as [B1], [B2]…, as you cite papers.\n\n"
+        "My own reading, which no paper found confirms, is that hail is rare there."
+    )
+    assert tidy(text) == (
+        "No studies were found on hailstorms in Jendouba.\n\n"
+        "My own reading, which no paper found confirms, is that hail is rare there."
+    )
+
+
+def test_a_request_named_in_its_own_words_gets_its_button():
+    # the model described pixel purity under a heading code did not know, and no button came
+    # (demo, 5 Dec): a request that names an analysis is proposed by code
+    question = (
+        "What analysis should I run next to separate the olive trees from what grows under them?"
+    )
+    events = list(
+        answer(
+            Scripted("A purity analysis would show it."),
+            [{"role": "user", "content": question}],
+            view=orchard_view(),
+        )
+    )
+    [made] = [e["proposal"] for e in events if e["type"] == "proposal"]
+    assert made["kind"] == "purity" and made["title"] == "Pixel purity"
+
+
+def test_what_is_left_of_a_call_written_as_code_goes():
+    # after proposing pixel purity the model left its call's opening and said it all again
+    # (demo, 5 Dec)
+    text = (
+        "To separate the olive trees from what grows under them, you can run the purity "
+        "analysis. It splits each pixel.\n\n"
+        "You can propose this analysis with the following command:\n\n```json\n"
+        "To separate the olive trees from what grows under them, you should run the purity "
+        "analysis."
+    )
+    assert tidy(text) == (
+        "To separate the olive trees from what grows under them, you can run the purity "
+        "analysis. It splits each pixel."
+    )
+
+
+def test_a_tool_named_with_a_capital_is_taken_out_too():
+    text = 'Search_papers {"query": "hail olive NDVI"}\n\nNo study covers the 2024 hailstorms.'
+    assert tidy(text) == "No study covers the 2024 hailstorms."
+    assert "Propose_analysis" not in tidy(
+        "Run pixel purity.\n\nPropose_analysis: Purity, for the trees."
+    )

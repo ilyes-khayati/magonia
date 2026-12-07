@@ -60,3 +60,11 @@ def test_a_card_whose_result_changed_is_given_with_both_and_a_warning():
     assert len(items) == 1
     said = block(items)
     assert "changed since it was pinned" in said and "Now: r = 0.64." in said
+
+
+def test_the_note_rule_is_given_only_with_a_note():
+    # said always, the model called its own sentences "your note" (demo, 5 Dec)
+    card = Pinned("Trend 1: NDVI", "NDVI fell 0.02 per year", "computed", n=1)
+    note = Pinned("Note", "I think the orchard was irrigated", "note", n=2)
+    assert "your note says" not in block([card])
+    assert "your note says" in block([card, note])
