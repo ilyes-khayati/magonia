@@ -23,7 +23,7 @@ dependencies = [
 verify = [
     "protobuf>=5",
     "sentencepiece>=0.2",
-    "transformers>=4.46",
+    "transformers>=5.25.0",
 ]
 
 [dependency-groups]
